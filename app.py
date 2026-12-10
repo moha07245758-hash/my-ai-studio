@@ -38,14 +38,10 @@ with tab2:
     if st.button("Generate Image"):
         if img_prompt:
             with st.spinner("Painting your image..."):
-                res = gemini_client.models.generate_content(
-                    model="gemini-2.5-flash-image",
-                    contents=img_prompt,
-                )
-                for part in res.candidates[0].content.parts:
-                    if part.inline_data:
-                        img = Image.open(io.BytesIO(part.inline_data.data))
-                        st.image(img, caption=img_prompt, use_container_width=True)
+                from huggingface_hub import InferenceClient
+                hf_client = InferenceClient(token=st.secrets["HF_TOKEN"])
+                img = hf_client.text_to_image(img_prompt, model="stabilityai/stable-diffusion-xl-base-1.0")
+                st.image(img, caption=img_prompt, use_container_width=True)
         else:
             st.warning("Please enter an image description first.")
 
