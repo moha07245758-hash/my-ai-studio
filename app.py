@@ -38,11 +38,16 @@ with tab2:
     if st.button("Generate Image"):
         if img_prompt:
             with st.spinner("Painting your image..."):
-                image = hf_client.text_to_image(
-                    img_prompt,
-                    model="black-forest-labs/FLUX.1-schnell"
-                )
-                st.image(image, caption=img_prompt, use_container_width=True)
+    from PIL import Image
+    import io
+    res = gemini_client.models.generate_content(
+        model="gemini-2.5-flash-image",
+        contents=img_prompt,
+    )
+    for part in res.candidates[0].content.parts:
+        if part.inline_data:
+            img = Image.open(io.BytesIO(part.inline_data.data))
+            st.image(img, caption=img_prompt, use_container_width=True)
         else:
             st.warning("Please enter an image description first.")
 
