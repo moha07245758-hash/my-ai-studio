@@ -38,10 +38,10 @@ with tab2:
     if st.button("Generate Image"):
         if img_prompt:
             with st.spinner("Painting your image..."):
-                from huggingface_hub import InferenceClient
-                hf_client = InferenceClient(provider="hf-inference",token=st.secrets["HF_TOKEN"])
-                img = hf_client.text_to_image(img_prompt, model="stabilityai/stable-diffusion-xl-base-1.0")
-                st.image(img, caption=img_prompt, use_container_width=True)
+                import urllib.parse
+             encoded_prompt = urllib.parse.quote(img_prompt)
+             image_url = f"https://pollinations.ai{encoded_prompt}?nologo=true"
+             st.image(image_url, caption=img_prompt, use_container_width=True)
         else:
             st.warning("Please enter an image description first.")
 
