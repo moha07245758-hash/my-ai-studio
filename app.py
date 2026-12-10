@@ -39,7 +39,7 @@ with tab2:
         if img_prompt:
             with st.spinner("Painting your image..."):
                 from huggingface_hub import InferenceClient
-                hf_client = InferenceClient(token=st.secrets["HF_TOKEN"])
+                hf_client = InferenceClient(provider="hf-inference",token=st.secrets["HF_TOKEN"])
                 img = hf_client.text_to_image(img_prompt, model="stabilityai/stable-diffusion-xl-base-1.0")
                 st.image(img, caption=img_prompt, use_container_width=True)
         else:
