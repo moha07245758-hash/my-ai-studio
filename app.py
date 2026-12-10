@@ -1,7 +1,6 @@
 import streamlit as st
 from google import genai
-from PIL import Image
-import io
+import urllib.parse
 
 st.set_page_config(page_title="My AI Studio", page_icon="✨", layout="centered")
 st.title("✨ My Personal AI Studio")
@@ -38,10 +37,10 @@ with tab2:
     if st.button("Generate Image"):
         if img_prompt:
             with st.spinner("Painting your image..."):
-                import urllib.parse
-             encoded_prompt = urllib.parse.quote(img_prompt)
-             image_url = f"https://pollinations.ai{encoded_prompt}?nologo=true"
-             st.image(image_url, caption=img_prompt, use_container_width=True)
+                encoded_prompt = urllib.parse.quote(img_prompt)
+                base_url = "https://pollinations.ai" + "/prompt/"
+                image_url = base_url + encoded_prompt + "?nologo=true"
+                st.image(image_url, caption=img_prompt, use_container_width=True)
         else:
             st.warning("Please enter an image description first.")
 
