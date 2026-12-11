@@ -5,8 +5,8 @@ import urllib.parse
 import edge_tts
 import base64
 
-st.set_page_config(page_title="My AI Studio", page_icon="✨", layout="centered")
-st.title("✨ My Personal AI Studio")
+st.set_page_config(page_title="Hydar", page_icon="✨", layout="centered")
+st.title("✨ Hydar")
 
 gemini_client = genai.Client(api_key=st.secrets["GEMINI_API_KEY"])
 lyria_client = genai.Client(
