@@ -1,5 +1,6 @@
 import streamlit as st
 from google import genai
+from google.genai import types
 import urllib.parse
 import edge_tts
 import base64
@@ -8,6 +9,10 @@ st.set_page_config(page_title="My AI Studio", page_icon="✨", layout="centered"
 st.title("✨ My Personal AI Studio")
 
 gemini_client = genai.Client(api_key=st.secrets["GEMINI_API_KEY"])
+lyria_client = genai.Client(
+    api_key=st.secrets["GEMINI_API_KEY"],
+    http_options=types.HttpOptions(api_version="v1beta")
+)
 
 tab1, tab2, tab3, tab4 = st.tabs([
     "💬 Chat & Tutor",
@@ -81,7 +86,7 @@ with tab4:
             if song_prompt:
                 with st.spinner("Composing singing vocals & music (~20 seconds)..."):
                     try:
-                        interaction = gemini_client.interactions.create(
+                        interaction = lyria_client.interactions.create(
                             model="lyria-3-clip-preview",
                             input=song_prompt,
                         )
