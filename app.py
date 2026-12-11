@@ -5,7 +5,7 @@ import urllib.parse
 import edge_tts
 import asyncio
 import base64
-from huggingface_hub import InferenceClient
+import requests
 
 st.set_page_config(page_title="My AI Studio", page_icon="✨", layout="centered")
 st.title("✨ My Personal AI Studio")
@@ -82,11 +82,11 @@ with tab4:
     if studio_mode == "🎵 AI Song & Music Generator":
         song_prompt = st.text_area(
             "Describe your song (genre, mood, and topic/lyrics):",
-            placeholder="e.g., Upbeat Afrobeat praise song with energetic drums and vocals praising the name Hydar"
+            placeholder="e.g., Upbeat Afrobeat praise song with energetic drums praising the name Hydar"
         )
         if st.button("Generate Song"):
             if song_prompt:
-                with st.spinner("Composing your music (takes ~20-30 seconds)..."):
+                with st.spinner("Composing lyrics and audio (takes ~20-30 seconds)..."):
                     try:
                         interaction = lyria_client.interactions.create(
                             model="lyria-3-clip-preview",
@@ -101,22 +101,37 @@ with tab4:
                             st.audio("generated_song.mp3", format="audio/mp3")
                             st.download_button("⬇️ Download Song (MP3)", audio_bytes, file_name="ai_song.mp3", mime="audio/mp3")
                     except Exception:
-                        st.info("Using free MusicGen mode (Lyria 3 requires a paid Gemini billing account)...")
                         lyrics_res = gemini_client.models.generate_content(
                             model="gemini-3.5-flash-lite",
-                            contents=f"Write catchy song lyrics for: {song_prompt}"
+                            contents=f"Write catchy, rhythmic song lyrics (clean lyrics only, no bracketed stage directions) for: {song_prompt}"
                         )
-                        st.markdown(f"**Generated Song Lyrics:**\n\n{lyrics_res.text}")
-                        try:
-                            hf_client = InferenceClient()
-                            music_bytes = hf_client.text_to_audio(
-                                song_prompt,
-                                model="facebook/musicgen-small"
-                            )
-                            st.audio(music_bytes, format="audio/flac")
-                            st.download_button("⬇️ Download Instrumental Beat", music_bytes, file_name="ai_beat.flac", mime="audio/flac")
-                        except Exception as hf_err:
-                            st.warning(f"Audio beat unavailable right now ({hf_err}). Copy your lyrics above into Suno.com for free full vocals!")
+                        lyrics_text = lyrics_res.text
+                        st.markdown(f"**Generated Song Lyrics:**\n\n{lyrics_text}")
+
+                        hf_token = st.secrets.get("HF_TOKEN", "")
+                        music_generated = False
+                        if hf_token:
+                            try:
+                                api_url = "https://huggingface.co"
+                                headers = {"Authorization": f"Bearer {hf_token}"}
+                                resp = requests.post(api_url, headers=headers, json={"inputs": song_prompt}, timeout=60)
+                                if resp.status_code == 200 and "audio" in resp.headers.get("content-type", ""):
+                                    st.success("🎶 Instrumental Beat Ready:")
+                                    st.audio(resp.content)
+                                    st.download_button("⬇️ Download Instrumental Beat", resp.content, file_name="ai_beat.flac", mime="audio/flac")
+                                    music_generated = True
+                            except Exception:
+                                pass
+
+                        if not music_generated:
+                            st.info("🎙️ Playing AI Vocal Performance of your lyrics (for full singing + studio instruments, paste the lyrics above into Suno.com for free):")
+                            async def sing_lyrics():
+                                communicate = edge_tts.Communicate(lyrics_text, "en-KE-AsiliaNeural", rate="+5%", pitch="+5Hz")
+                                await communicate.save("song_vocals.mp3")
+                            asyncio.run(sing_lyrics())
+                            st.audio("song_vocals.mp3", format="audio/mp3")
+                            with open("song_vocals.mp3", "rb") as f:
+                                st.download_button("⬇️ Download Vocal Track (MP3)", f, file_name="ai_song_vocals.mp3", mime="audio/mp3")
             else:
                 st.warning("Please describe the song you want to create first.")
 
