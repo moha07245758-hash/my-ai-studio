@@ -3,7 +3,6 @@ from google import genai
 from google.genai import types
 import urllib.parse
 import edge_tts
-import asyncio
 import base64
 import requests
 
@@ -86,7 +85,7 @@ with tab4:
         )
         if st.button("Generate Song"):
             if song_prompt:
-                with st.spinner("Composing lyrics and audio (takes ~20-30 seconds)..."):
+                with st.spinner("Composing lyrics and audio..."):
                     try:
                         interaction = lyria_client.interactions.create(
                             model="lyria-3-clip-preview",
@@ -124,11 +123,9 @@ with tab4:
                                 pass
 
                         if not music_generated:
-                            st.info("🎙️ Playing AI Vocal Performance of your lyrics (for full singing + studio instruments, paste the lyrics above into Suno.com for free):")
-                            async def sing_lyrics():
-                                communicate = edge_tts.Communicate(lyrics_text, "en-KE-AsiliaNeural", rate="+5%", pitch="+5Hz")
-                                await communicate.save("song_vocals.mp3")
-                            asyncio.run(sing_lyrics())
+                            st.info("🎙️ Playing AI Vocal Performance of your lyrics:")
+                            communicate = edge_tts.Communicate(lyrics_text, "en-KE-AsiliaNeural", rate="+5%", pitch="+5Hz")
+                            communicate.save_sync("song_vocals.mp3")
                             st.audio("song_vocals.mp3", format="audio/mp3")
                             with open("song_vocals.mp3", "rb") as f:
                                 st.download_button("⬇️ Download Vocal Track (MP3)", f, file_name="ai_song_vocals.mp3", mime="audio/mp3")
@@ -161,11 +158,8 @@ with tab4:
                         text_to_speak = user_audio_input
 
                     voice_code = voice_choice.split(" ")[0]
-                    async def make_audio():
-                        communicate = edge_tts.Communicate(text_to_speak, voice_code)
-                        await communicate.save("voiceover.mp3")
-
-                    asyncio.run(make_audio())
+                    communicate = edge_tts.Communicate(text_to_speak, voice_code)
+                    communicate.save_sync("voiceover.mp3")
                     st.audio("voiceover.mp3", format="audio/mp3")
                     with open("voiceover.mp3", "rb") as f:
                         st.download_button("⬇️ Download MP3 Audio", f, file_name="ai_voiceover.mp3", mime="audio/mp3")
