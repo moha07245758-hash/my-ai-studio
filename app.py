@@ -1,6 +1,5 @@
 import streamlit as st
 from google import genai
-from google.genai import types
 import urllib.parse
 import edge_tts
 import base64
@@ -9,10 +8,6 @@ st.set_page_config(page_title="My AI Studio", page_icon="✨", layout="centered"
 st.title("✨ My Personal AI Studio")
 
 gemini_client = genai.Client(api_key=st.secrets["GEMINI_API_KEY"])
-lyria_client = genai.Client(
-    api_key=st.secrets["GEMINI_API_KEY"],
-    http_options=types.HttpOptions(api_version="v1alpha")
-)
 
 tab1, tab2, tab3, tab4 = st.tabs([
     "💬 Chat & Tutor",
@@ -80,13 +75,13 @@ with tab4:
     if studio_mode == "🎵 AI Song Generator (Singing + Music)":
         song_prompt = st.text_area(
             "Describe your song (genre, mood, and lyrics/topic):",
-            placeholder="e.g., Uplifting Islamic pop nasheed in the style of Harris J, warm male R&B singing vocals, acoustic guitar and rhythmic percussion, singing about peace and gratitude"
+            placeholder="e.g., Uplifting Islamic pop nasheed, warm male R&B singing vocals, acoustic guitar and rhythmic percussion, praising Allah"
         )
         if st.button("Generate Song"):
             if song_prompt:
                 with st.spinner("Composing singing vocals & music (~20 seconds)..."):
                     try:
-                        interaction = lyria_client.interactions.create(
+                        interaction = gemini_client.interactions.create(
                             model="lyria-3-clip-preview",
                             input=song_prompt,
                         )
@@ -99,8 +94,7 @@ with tab4:
                             st.audio("generated_song.mp3", format="audio/mp3")
                             st.download_button("⬇️ Download Full Song (MP3)", audio_bytes, file_name="ai_song.mp3", mime="audio/mp3")
                     except Exception as e:
-                        st.error("Lyria 3 requires billing enabled on your Gemini API key in Google AI Studio.")
-                        st.caption(f"Technical details: {e}")
+                        st.error(f"Error details: {e}")
             else:
                 st.warning("Please describe the song you want to create first.")
 
