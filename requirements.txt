@@ -1,5 +1,8 @@
 streamlit
 google-genai
 huggingface_hub
-Pillow
+pillow
 edge-tts
+requests
+numpy
+scipy
