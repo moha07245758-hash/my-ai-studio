@@ -3,6 +3,7 @@ from google import genai
 import urllib.parse
 import edge_tts
 import asyncio
+import base64
 
 st.set_page_config(page_title="My AI Studio", page_icon="✨", layout="centered")
 st.title("✨ My Personal AI Studio")
@@ -13,7 +14,7 @@ tab1, tab2, tab3, tab4 = st.tabs([
     "💬 Chat & Tutor",
     "🎨 Image Generator",
     "🎬 Video Script & Prompt",
-    "🎙️ Audio & Voiceover"
+    "🎙️ Audio & Music"
 ])
 
 with tab1:
@@ -66,39 +67,71 @@ with tab3:
             st.warning("Please enter a video idea first.")
 
 with tab4:
-    st.subheader("AI Voiceover & Audio Generator")
-    audio_mode = st.radio("Choose input type:", ["Write a script from a topic/description", "Read my exact text aloud"])
-    voice_choice = st.selectbox("Select AI Voice:", [
-        "en-KE-AsiliaNeural (Kenyan Female)",
-        "en-KE-ChilembaNeural (Kenyan Male)",
-        "en-US-AriaNeural (US Female)",
-        "en-US-GuyNeural (US Male)",
-        "sw-KE-ZuriNeural (Swahili Female)",
-        "sw-KE-RafikiNeural (Swahili Male)"
+    st.subheader("AI Song & Voiceover Studio")
+    studio_mode = st.radio("What do you want to create?", [
+        "🎵 Full AI Song (Singing + Music)",
+        "🎙️ Spoken Voiceover (Ads & Narration)"
     ])
-    user_audio_input = st.text_area("Enter your topic description or exact script:", placeholder="e.g., Welcome to Binzube Collection in Mombasa! Get the latest sneakers and electronics at unbeatable prices.")
 
-    if st.button("Generate Audio"):
-        if user_audio_input:
-            with st.spinner("Creating AI voiceover..."):
-                if audio_mode == "Write a script from a topic/description":
-                    script_res = gemini_client.models.generate_content(
-                        model="gemini-3.5-flash-lite",
-                        contents=f"Write a short, natural spoken voiceover script (no stage directions, just the exact words to speak) about: {user_audio_input}",
-                    )
-                    text_to_speak = script_res.text
-                    st.info(f"**Generated Script:**\n\n{text_to_speak}")
-                else:
-                    text_to_speak = user_audio_input
+    if studio_mode == "🎵 Full AI Song (Singing + Music)":
+        song_prompt = st.text_area(
+            "Describe your song (genre, mood, language, and topic/lyrics):",
+            placeholder="e.g., Upbeat Afrobeat praise song with energetic drums and singing vocals praising the name Hydar"
+        )
+        if st.button("Generate Song"):
+            if song_prompt:
+                with st.spinner("Composing music & singing vocals (takes ~20 seconds)..."):
+                    try:
+                        interaction = gemini_client.interactions.create(
+                            model="lyria-3-clip-preview",
+                            input=song_prompt,
+                        )
+                        if interaction.output_text:
+                            st.info(f"**Song Lyrics & Structure:**\n\n{interaction.output_text}")
+                        if interaction.output_audio:
+                            audio_bytes = base64.b64decode(interaction.output_audio.data)
+                            with open("generated_song.mp3", "wb") as f:
+                                f.write(audio_bytes)
+                            st.audio("generated_song.mp3", format="audio/mp3")
+                            st.download_button("⬇️ Download Song (MP3)", audio_bytes, file_name="ai_song.mp3", mime="audio/mp3")
+                    except Exception as e:
+                        st.error(f"Song generation error: {e}")
+            else:
+                st.warning("Please describe the song you want to create first.")
 
-                voice_code = voice_choice.split(" ")[0]
-                async def make_audio():
-                    communicate = edge_tts.Communicate(text_to_speak, voice_code)
-                    await communicate.save("voiceover.mp3")
+    else:
+        audio_mode = st.radio("Choose voiceover input:", ["Write a script from a topic/description", "Read my exact text aloud"])
+        voice_choice = st.selectbox("Select AI Voice:", [
+            "en-KE-AsiliaNeural (Kenyan Female)",
+            "en-KE-ChilembaNeural (Kenyan Male)",
+            "en-US-AriaNeural (US Female)",
+            "en-US-GuyNeural (US Male)",
+            "sw-KE-ZuriNeural (Swahili Female)",
+            "sw-KE-RafikiNeural (Swahili Male)"
+        ])
+        user_audio_input = st.text_area("Enter your topic description or exact script:", placeholder="e.g., Welcome to Binzube Collection in Mombasa!")
 
-                asyncio.run(make_audio())
-                st.audio("voiceover.mp3", format="audio/mp3")
-                with open("voiceover.mp3", "rb") as f:
-                    st.download_button("⬇️ Download MP3 Audio", f, file_name="ai_voiceover.mp3", mime="audio/mp3")
-        else:
-            st.warning("Please enter a description or text first.")
+        if st.button("Generate Voiceover"):
+            if user_audio_input:
+                with st.spinner("Creating AI voiceover..."):
+                    if audio_mode == "Write a script from a topic/description":
+                        script_res = gemini_client.models.generate_content(
+                            model="gemini-3.5-flash-lite",
+                            contents=f"Write a short, natural spoken voiceover script (no stage directions, just the exact words to speak) about: {user_audio_input}",
+                        )
+                        text_to_speak = script_res.text
+                        st.info(f"**Generated Script:**\n\n{text_to_speak}")
+                    else:
+                        text_to_speak = user_audio_input
+
+                    voice_code = voice_choice.split(" ")[0]
+                    async def make_audio():
+                        communicate = edge_tts.Communicate(text_to_speak, voice_code)
+                        await communicate.save("voiceover.mp3")
+
+                    asyncio.run(make_audio())
+                    st.audio("voiceover.mp3", format="audio/mp3")
+                    with open("voiceover.mp3", "rb") as f:
+                        st.download_button("⬇️ Download MP3 Audio", f, file_name="ai_voiceover.mp3", mime="audio/mp3")
+            else:
+                st.warning("Please enter a description or text first.")
