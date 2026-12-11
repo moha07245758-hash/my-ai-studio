@@ -1,13 +1,20 @@
 import streamlit as st
 from google import genai
 import urllib.parse
+import edge_tts
+import asyncio
 
 st.set_page_config(page_title="My AI Studio", page_icon="✨", layout="centered")
 st.title("✨ My Personal AI Studio")
 
 gemini_client = genai.Client(api_key=st.secrets["GEMINI_API_KEY"])
 
-tab1, tab2, tab3 = st.tabs(["💬 Chat & Tutor", "🎨 Image Generator", "🎬 Video Script & Prompt"])
+tab1, tab2, tab3, tab4 = st.tabs([
+    "💬 Chat & Tutor",
+    "🎨 Image Generator",
+    "🎬 Video Script & Prompt",
+    "🎙️ Audio & Voiceover"
+])
 
 with tab1:
     st.subheader("Chat with Gemini")
@@ -38,8 +45,7 @@ with tab2:
         if img_prompt:
             with st.spinner("Painting your image..."):
                 encoded_prompt = urllib.parse.quote(img_prompt)
-                base_url = "https://pollinations.ai" + "/prompt/"
-                image_url = base_url + encoded_prompt + "?nologo=true"
+                image_url = f"https://pollinations.ai{encoded_prompt}?nologo=true"
                 st.image(image_url, caption=img_prompt, use_container_width=True)
         else:
             st.warning("Please enter an image description first.")
@@ -58,3 +64,41 @@ with tab3:
                 st.markdown(vid_res.text)
         else:
             st.warning("Please enter a video idea first.")
+
+with tab4:
+    st.subheader("AI Voiceover & Audio Generator")
+    audio_mode = st.radio("Choose input type:", ["Write a script from a topic/description", "Read my exact text aloud"])
+    voice_choice = st.selectbox("Select AI Voice:", [
+        "en-KE-AsiliaNeural (Kenyan Female)",
+        "en-KE-ChilembaNeural (Kenyan Male)",
+        "en-US-AriaNeural (US Female)",
+        "en-US-GuyNeural (US Male)",
+        "sw-KE-ZuriNeural (Swahili Female)",
+        "sw-KE-RafikiNeural (Swahili Male)"
+    ])
+    user_audio_input = st.text_area("Enter your topic description or exact script:", placeholder="e.g., Welcome to Binzube Collection in Mombasa! Get the latest sneakers and electronics at unbeatable prices.")
+
+    if st.button("Generate Audio"):
+        if user_audio_input:
+            with st.spinner("Creating AI voiceover..."):
+                if audio_mode == "Write a script from a topic/description":
+                    script_res = gemini_client.models.generate_content(
+                        model="gemini-3.5-flash-lite",
+                        contents=f"Write a short, natural spoken voiceover script (no stage directions, just the exact words to speak) about: {user_audio_input}",
+                    )
+                    text_to_speak = script_res.text
+                    st.info(f"**Generated Script:**\n\n{text_to_speak}")
+                else:
+                    text_to_speak = user_audio_input
+
+                voice_code = voice_choice.split(" ")[0]
+                async def make_audio():
+                    communicate = edge_tts.Communicate(text_to_speak, voice_code)
+                    await communicate.save("voiceover.mp3")
+
+                asyncio.run(make_audio())
+                st.audio("voiceover.mp3", format="audio/mp3")
+                with open("voiceover.mp3", "rb") as f:
+                    st.download_button("⬇️ Download MP3 Audio", f, file_name="ai_voiceover.mp3", mime="audio/mp3")
+        else:
+            st.warning("Please enter a description or text first.")
