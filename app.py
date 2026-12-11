@@ -1,14 +1,20 @@
 import streamlit as st
 from google import genai
+from google.genai import types
 import urllib.parse
 import edge_tts
 import asyncio
 import base64
+from huggingface_hub import InferenceClient
 
 st.set_page_config(page_title="My AI Studio", page_icon="✨", layout="centered")
 st.title("✨ My Personal AI Studio")
 
 gemini_client = genai.Client(api_key=st.secrets["GEMINI_API_KEY"])
+lyria_client = genai.Client(
+    api_key=st.secrets["GEMINI_API_KEY"],
+    http_options=types.HttpOptions(api_version="v1alpha")
+)
 
 tab1, tab2, tab3, tab4 = st.tabs([
     "💬 Chat & Tutor",
@@ -69,20 +75,20 @@ with tab3:
 with tab4:
     st.subheader("AI Song & Voiceover Studio")
     studio_mode = st.radio("What do you want to create?", [
-        "🎵 Full AI Song (Singing + Music)",
+        "🎵 AI Song & Music Generator",
         "🎙️ Spoken Voiceover (Ads & Narration)"
     ])
 
-    if studio_mode == "🎵 Full AI Song (Singing + Music)":
+    if studio_mode == "🎵 AI Song & Music Generator":
         song_prompt = st.text_area(
-            "Describe your song (genre, mood, language, and topic/lyrics):",
-            placeholder="e.g., Upbeat Afrobeat praise song with energetic drums and singing vocals praising the name Hydar"
+            "Describe your song (genre, mood, and topic/lyrics):",
+            placeholder="e.g., Upbeat Afrobeat praise song with energetic drums and vocals praising the name Hydar"
         )
         if st.button("Generate Song"):
             if song_prompt:
-                with st.spinner("Composing music & singing vocals (takes ~20 seconds)..."):
+                with st.spinner("Composing your music (takes ~20-30 seconds)..."):
                     try:
-                        interaction = gemini_client.interactions.create(
+                        interaction = lyria_client.interactions.create(
                             model="lyria-3-clip-preview",
                             input=song_prompt,
                         )
@@ -94,8 +100,23 @@ with tab4:
                                 f.write(audio_bytes)
                             st.audio("generated_song.mp3", format="audio/mp3")
                             st.download_button("⬇️ Download Song (MP3)", audio_bytes, file_name="ai_song.mp3", mime="audio/mp3")
-                    except Exception as e:
-                        st.error(f"Song generation error: {e}")
+                    except Exception:
+                        st.info("Using free MusicGen mode (Lyria 3 requires a paid Gemini billing account)...")
+                        lyrics_res = gemini_client.models.generate_content(
+                            model="gemini-3.5-flash-lite",
+                            contents=f"Write catchy song lyrics for: {song_prompt}"
+                        )
+                        st.markdown(f"**Generated Song Lyrics:**\n\n{lyrics_res.text}")
+                        try:
+                            hf_client = InferenceClient()
+                            music_bytes = hf_client.text_to_audio(
+                                song_prompt,
+                                model="facebook/musicgen-small"
+                            )
+                            st.audio(music_bytes, format="audio/flac")
+                            st.download_button("⬇️ Download Instrumental Beat", music_bytes, file_name="ai_beat.flac", mime="audio/flac")
+                        except Exception as hf_err:
+                            st.warning(f"Audio beat unavailable right now ({hf_err}). Copy your lyrics above into Suno.com for free full vocals!")
             else:
                 st.warning("Please describe the song you want to create first.")
 
