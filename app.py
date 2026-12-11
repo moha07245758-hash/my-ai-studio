@@ -1,68 +1,18 @@
 import streamlit as st
 from google import genai
+from google.genai import types
 import urllib.parse
 import edge_tts
-import requests
-import numpy as np
-from scipy.io import wavfile
-import io
+import base64
 
 st.set_page_config(page_title="My AI Studio", page_icon="✨", layout="centered")
 st.title("✨ My Personal AI Studio")
 
 gemini_client = genai.Client(api_key=st.secrets["GEMINI_API_KEY"])
-
-def generate_afrobeat_instrumental(bpm=108, duration_sec=20):
-    sr = 22050
-    t = np.linspace(0, duration_sec, int(sr * duration_sec), endpoint=False)
-    beat_len = 60.0 / bpm
-    beat_pos = (t % (beat_len * 4)) / beat_len
-
-    # Kick drum on beats 0, 1.5, 2, 3.5 (Afrobeat bounce)
-    kick = np.zeros_like(t)
-    for b in [0.0, 1.5, 2.0, 3.5]:
-        dt = (beat_pos - b) * beat_len
-        mask = (dt >= 0) & (dt < 0.25)
-        freq = 130 * np.exp(-18 * dt[mask]) + 45
-        kick[mask] += 0.7 * np.sin(2 * np.pi * freq * dt[mask]) * np.exp(-10 * dt[mask])
-
-    # Snare / Rimshot on 0.75, 1.75, 2.75, 3.5
-    snare = np.zeros_like(t)
-    rng = np.random.default_rng(42)
-    noise = rng.normal(0, 1, len(t))
-    for b in [0.75, 1.75, 2.75, 3.5]:
-        dt = (beat_pos - b) * beat_len
-        mask = (dt >= 0) & (dt < 0.12)
-        snare[mask] += 0.35 * noise[mask] * np.exp(-35 * dt[mask])
-
-    # Melodic chord progression (Am - F - C - G)
-    chords = [
-        [220.00, 261.63, 329.63],  # Am
-        [174.61, 220.00, 261.63],  # F
-        [261.63, 329.63, 392.00],  # C
-        [196.00, 246.94, 293.66],  # G
-    ]
-    bar_idx = ((t / (beat_len * 4)).astype(int)) % 4
-    melody = np.zeros_like(t)
-    pluck_env = np.exp(-6 * ((t % beat_len) / beat_len))
-    for i in range(4):
-        m = (bar_idx == i)
-        for f in chords[i]:
-            melody[m] += 0.12 * np.sin(2 * np.pi * f * t[m]) * pluck_env[m]
-
-    # Deep Bassline
-    bass_notes = [110.0, 87.31, 130.81, 98.00]
-    bass = np.zeros_like(t)
-    for i in range(4):
-        m = (bar_idx == i)
-        bass[m] = 0.35 * np.sin(2 * np.pi * bass_notes[i] * t[m]) * np.exp(-3 * ((t[m] % (beat_len * 2))))
-
-    mix = kick + snare + melody + bass
-    mix = mix / np.max(np.abs(mix) + 1e-6)
-    pcm = (mix * 32767).astype(np.int16)
-    buf = io.BytesIO()
-    wavfile.write(buf, sr, pcm)
-    return buf.getvalue()
+lyria_client = genai.Client(
+    api_key=st.secrets["GEMINI_API_KEY"],
+    http_options=types.HttpOptions(api_version="v1alpha")
+)
 
 tab1, tab2, tab3, tab4 = st.tabs([
     "💬 Chat & Tutor",
@@ -123,58 +73,34 @@ with tab3:
 with tab4:
     st.subheader("AI Song & Voiceover Studio")
     studio_mode = st.radio("What do you want to create?", [
-        "🎵 Song Maker (Beat + Lyrics + Vocals)",
+        "🎵 AI Song Generator (Singing + Music)",
         "🎙️ Spoken Voiceover (Ads & Narration)"
     ])
 
-    if studio_mode == "🎵 Song Maker (Beat + Lyrics + Vocals)":
+    if studio_mode == "🎵 AI Song Generator (Singing + Music)":
         song_prompt = st.text_area(
-            "Describe your song (genre, mood, and topic):",
-            placeholder="e.g., Upbeat Afrobeat praise song for the name Hydar"
+            "Describe your song (genre, mood, and lyrics/topic):",
+            placeholder="e.g., Uplifting Islamic pop nasheed in the style of Harris J, warm male R&B singing vocals, acoustic guitar and rhythmic percussion, singing about peace and gratitude"
         )
-        tempo = st.slider("Beat Tempo (BPM):", min_value=80, max_value=140, value=110)
-
-        if st.button("Generate Song & Beat"):
+        if st.button("Generate Song"):
             if song_prompt:
-                with st.spinner("Composing your beat and lyrics..."):
-                    lyrics_res = gemini_client.models.generate_content(
-                        model="gemini-3.5-flash-lite",
-                        contents=f"Write short, catchy Afrobeat/pop song lyrics (clean words only, no stage directions) for: {song_prompt}"
-                    )
-                    lyrics_text = lyrics_res.text
-                    st.markdown(f"**🎵 Song Lyrics:**\n\n{lyrics_text}")
-
-                    # 1. Try Hugging Face MusicGen first, otherwise generate real Afrobeat instrumental
-                    beat_bytes = None
-                    hf_token = st.secrets.get("HF_TOKEN", "")
-                    if hf_token:
-                        try:
-                            api_url = "https://huggingface.co"
-                            headers = {"Authorization": f"Bearer {hf_token}"}
-                            resp = requests.post(api_url, headers=headers, json={"inputs": song_prompt}, timeout=45)
-                            if resp.status_code == 200 and "audio" in resp.headers.get("content-type", ""):
-                                beat_bytes = resp.content
-                        except Exception:
-                            pass
-
-                    st.subheader("🥁 1. Instrumental Music Beat")
-                    if beat_bytes:
-                        st.audio(beat_bytes)
-                        st.download_button("⬇️ Download AI Music Beat", beat_bytes, file_name="ai_music_beat.flac", mime="audio/flac")
-                    else:
-                        wav_beat = generate_afrobeat_instrumental(bpm=tempo, duration_sec=20)
-                        st.audio(wav_beat, format="audio/wav")
-                        st.download_button("⬇️ Download Afrobeat Instrumental (WAV)", wav_beat, file_name="afrobeat_instrumental.wav", mime="audio/wav")
-
-                    # 2. Generate Vocal Track
-                    st.subheader("🎤 2. Vocal Track")
-                    communicate = edge_tts.Communicate(lyrics_text, "en-KE-AsiliaNeural", rate="+5%", pitch="+6Hz")
-                    communicate.save_sync("song_vocals.mp3")
-                    st.audio("song_vocals.mp3", format="audio/mp3")
-                    with open("song_vocals.mp3", "rb") as f:
-                        st.download_button("⬇️ Download Vocal Track (MP3)", f, file_name="song_vocals.mp3", mime="audio/mp3")
-
-                    st.info("💡 **Want studio AI singing vocals + instruments merged in one click?** Copy your lyrics above and paste them into **[Suno.com](https://suno.com)** (free daily songs with full singing!).")
+                with st.spinner("Composing singing vocals & music (~20 seconds)..."):
+                    try:
+                        interaction = lyria_client.interactions.create(
+                            model="lyria-3-clip-preview",
+                            input=song_prompt,
+                        )
+                        if interaction.output_text:
+                            st.info(f"**Lyrics & Song Details:**\n\n{interaction.output_text}")
+                        if interaction.output_audio:
+                            audio_bytes = base64.b64decode(interaction.output_audio.data)
+                            with open("generated_song.mp3", "wb") as f:
+                                f.write(audio_bytes)
+                            st.audio("generated_song.mp3", format="audio/mp3")
+                            st.download_button("⬇️ Download Full Song (MP3)", audio_bytes, file_name="ai_song.mp3", mime="audio/mp3")
+                    except Exception as e:
+                        st.error("Lyria 3 requires billing enabled on your Gemini API key in Google AI Studio.")
+                        st.caption(f"Technical details: {e}")
             else:
                 st.warning("Please describe the song you want to create first.")
 
