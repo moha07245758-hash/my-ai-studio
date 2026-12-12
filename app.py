@@ -16,7 +16,7 @@ gemini_client = genai.Client(api_key=st.secrets["GEMINI_API_KEY"])
 
 
 def edit_with_qwen_space(image_bytes: bytes, filename: str, mime_type: str, prompt_text: str):
-    base = "https://hf.space"
+    base = "https://qwen-qwen-image-edit.hf.space"
     headers = {}
     if "HF_TOKEN" in st.secrets and st.secrets["HF_TOKEN"]:
         headers["Authorization"] = f"Bearer {st.secrets['HF_TOKEN']}"
@@ -74,7 +74,7 @@ def edit_with_qwen_space(image_bytes: bytes, filename: str, mime_type: str, prom
 def fetch_pollinations_image(prompt_text: str, width: int = 1024, height: int = 1024):
     short_prompt = prompt_text.strip()[:450]
     encoded = urllib.parse.quote(short_prompt, safe="")
-    url = f"https://pollinations.ai{encoded}?width={width}&height={height}&nologo=true&model=flux"
+    url = f"https://image.pollinations.ai/prompt/{encoded}?width={width}&height={height}&nologo=true&model=flux"
     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
     try:
         with urllib.request.urlopen(req, timeout=60) as resp:
