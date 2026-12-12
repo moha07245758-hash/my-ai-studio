@@ -244,3 +244,69 @@ with tab3:
                     contents=(
                         "Write a concise scene-by-scene video script, camera prompts, "
                         f"and editing notes for: {video_idea}"
+                    ),
+                )
+                st.write(script_reply.text)
+                st.download_button(
+                    "Download script (.txt)",
+                    data=script_reply.text.encode("utf-8"),
+                    file_name="hydar-video-script.txt",
+                    mime="text/plain",
+                )
+            except Exception as err:
+                st.error(f"Request failed: {err}")
+
+with tab4:
+    st.subheader("Audio & Music")
+    voice_col, music_col = st.columns(2)
+
+    with voice_col:
+        st.markdown("**Voiceover (Text to Speech)**")
+        voice = st.selectbox(
+            "Voice",
+            [
+                "en-US-AriaNeural",
+                "en-US-GuyNeural",
+                "en-KE-AsiliaNeural",
+                "sw-KE-ZuriNeural",
+            ],
+        )
+        voice_text = st.text_area("Text to turn into voiceover")
+        if st.button("Generate Voiceover") and voice_text.strip():
+            with st.spinner("Generating voiceover..."):
+                try:
+                    async def _make_audio(text: str, chosen_voice: str) -> bytes:
+                        chunks = []
+                        communicate = edge_tts.Communicate(text, chosen_voice)
+                        async for chunk in communicate.stream():
+                            if chunk["type"] == "audio":
+                                chunks.append(chunk["data"])
+                        return b"".join(chunks)
+
+                    audio_bytes = asyncio.run(_make_audio(voice_text.strip(), voice))
+                    st.audio(audio_bytes, format="audio/mp3")
+                    st.download_button(
+                        "Download MP3",
+                        data=audio_bytes,
+                        file_name="hydar-voice.mp3",
+                        mime="audio/mp3",
+                    )
+                except Exception as err:
+                    st.error(f"Request failed: {err}")
+
+    with music_col:
+        st.markdown("**Music Track (Lyria)**")
+        music_prompt = st.text_area(
+            "Describe the mood, instruments, or genre",
+            placeholder="e.g., Upbeat Afrobeats instrumental with warm guitar",
+        )
+        if st.button("Generate Music") and music_prompt.strip():
+            with st.spinner("Composing 30-second track..."):
+                try:
+                    interaction = gemini_client.interactions.create(
+                        model="lyria-3-clip-preview",
+                        input=music_prompt.strip(),
+                    )
+                    st.write(interaction)
+                except Exception as err:
+                    st.error(f"Music generation failed: {err}")
