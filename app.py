@@ -72,7 +72,9 @@ def edit_with_qwen_space(image_bytes: bytes, filename: str, mime_type: str, prom
                 for item in out_data:
                     if isinstance(item, dict) and (item.get("url") or item.get("path")):
                         img_url = item.get("url") or f"{base}/gradio_api/file={item['path']}"
-                        return requests.get(img_url, headers=headers, timeout=60).content
+                        img_resp = requests.get(img_url, headers=headers, timeout=60)
+                        img_resp.raise_for_status()
+                        return img_resp.content
     raise RuntimeError("No edited image was returned by the Space.")
 
 def fetch_pollinations_image(prompt_text: str, width: int = 1024, height: int = 1024):
@@ -189,6 +191,3 @@ with tab1:
                         else:
                             st.video(file_bytes)
                         reply = gemini_client.models.generate_content(model="gemini-3.5-flash-lite", contents=[media_part, media_command])
-                        st.write(reply.text)
-                except Exception as err:
-                    err_text = str(err)
