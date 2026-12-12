@@ -22,7 +22,7 @@ tab1, tab2, tab3, tab4 = st.tabs([
 ])
 
 with tab1:
-    st.subheader("Chat with Gemini")
+    st.subheader("Chat with hydar")
     if "messages" not in st.session_state:
         st.session_state.messages = []
 
