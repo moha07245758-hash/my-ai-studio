@@ -57,33 +57,31 @@ with tab1:
             with st.spinner("Hydar is working on your upload..."):
                 try:
                     if action == "Edit uploaded photo" and is_image:
-                        reply = gemini_client.models.generate_content(
-                            model="gemini-nano-banana-2.1",
-                            contents=[media_part, media_command],
-                            config=types.GenerateContentConfig(
-                                response_modalities=["TEXT", "IMAGE"]
-                            ),
+                        prompt_reply = gemini_client.models.generate_content(
+                            model="gemini-3.5-flash-lite",
+                            contents=[
+                                media_part,
+                                (
+                                    "Describe the person, pose, clothing, lighting, and "
+                                    "background in this photo in rich detail, then apply "
+                                    f"this edit: {media_command}. Return only one single "
+                                    "image-generation prompt."
+                                ),
+                            ],
+                        )
+                        final_prompt = prompt_reply.text.strip()
+                        encoded = urllib.parse.quote(final_prompt)
+                        edited_url = (
+                            f"https://pollinations.ai{encoded}"
+                            "?width=1024&height=1024&nologo=true&enhance=true"
                         )
                         col1, col2 = st.columns(2)
                         with col1:
                             st.image(file_bytes, caption="Original")
-                        edited_bytes = None
-                        for part in reply.candidates[0].content.parts:
-                            if part.text:
-                                st.write(part.text)
-                            elif part.inline_data:
-                                edited_bytes = part.inline_data.data
-                        if edited_bytes:
-                            with col2:
-                                st.image(edited_bytes, caption="Edited by Hydar")
-                            st.download_button(
-                                "Download edited image",
-                                data=edited_bytes,
-                                file_name="hydar-edited.png",
-                                mime="image/png",
-                            )
-                        else:
-                            st.warning("No edited image was returned. Try rephrasing your command.")
+                        with col2:
+                            st.image(edited_url, caption="Recreated by Hydar (Free)")
+                        st.caption(f"Prompt used: {final_prompt}")
+                        st.link_button("Open full-size image to save", edited_url)
                     else:
                         if is_image:
                             st.image(file_bytes, width=300)
@@ -137,7 +135,7 @@ with tab2:
     if st.button("Generate Image") and img_prompt.strip():
         encoded = urllib.parse.quote(img_prompt.strip())
         image_url = (
-            f"https://image.pollinations.ai/prompt/{encoded}"
+            f"https://pollinations.ai{encoded}"
             f"?width={width}&height={height}&nologo=true&enhance=true"
         )
         st.image(image_url, caption=img_prompt)
