@@ -16,7 +16,7 @@ gemini_client = genai.Client(api_key=st.secrets["GEMINI_API_KEY"])
 
 
 def edit_with_qwen_space(image_bytes: bytes, filename: str, mime_type: str, prompt_text: str):
-    base = "https://qwen-qwen-image-edit.hf.space"
+    base = "https://hf.space"
     headers = {}
     if "HF_TOKEN" in st.secrets and st.secrets["HF_TOKEN"]:
         headers["Authorization"] = f"Bearer {st.secrets['HF_TOKEN']}"
