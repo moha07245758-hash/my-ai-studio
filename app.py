@@ -184,8 +184,7 @@ def render_video_tab():
     if st.button("Write Video Script") and video_idea.strip():
         with st.spinner("Writing script..."):
             try:
-                script_prompt = f"Write a concise scene-by-scene video script, camera prompts, and editing notes for: {video_idea}"
-script_reply = gemini_client.models.generate_content(model="gemini-3.5-flash-lite", contents=script_prompt)
+                script_reply = gemini_client.models.generate_content(model="gemini-3.5-flash-lite", contents=f"Write a short video script and camera prompts for: {video_idea}")
                 st.write(script_reply.text)
                 st.download_button("Download script (.txt)", data=script_reply.text.encode("utf-8"), file_name="hydar-video-script.txt", mime="text/plain")
             except Exception as err:
