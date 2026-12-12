@@ -238,7 +238,7 @@ with tab3:
 with tab4:
     render_audio_tab()
                 
-                st.error(f"Request failed: {err}")
+               
 
 def render_audio_tab():
     st.subheader("Audio & Music")
