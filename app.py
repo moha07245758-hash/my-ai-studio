@@ -22,7 +22,35 @@ tab1, tab2, tab3, tab4 = st.tabs([
 ])
 
 with tab1:
-    st.subheader("Chat with hydar")
+    st.subheader("Chat with hydar")uploaded_file = st.file_uploader(
+        "Upload a photo or short video (optional)",
+        type=["png", "jpg", "jpeg", "webp", "mp4", "mov", "webm"],
+    )
+    media_command = st.text_input(
+        "Command for the uploaded photo or video",
+        placeholder="e.g., Describe this photo, solve the math, or summarize this video",
+    )
+
+    if uploaded_file is not None and st.button("Run command on upload"):
+        file_bytes = uploaded_file.getvalue()
+        if uploaded_file.type.startswith("image/"):
+            st.image(file_bytes, width=300)
+        else:
+            st.video(file_bytes)
+
+        if not media_command.strip():
+            st.warning("Type a command first.")
+        else:
+            media_part = types.Part.from_bytes(
+                data=file_bytes,
+                mime_type=uploaded_file.type,
+            )
+            with st.spinner("Hydar is analyzing your upload..."):
+                reply = gemini_client.models.generate_content(
+                    model="gemini-3.5-flash-lite",
+                    contents=[media_part, media_command],
+                )
+            st.write(reply.text)
     if "messages" not in st.session_state:
         st.session_state.messages = []
 
