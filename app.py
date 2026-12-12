@@ -1,5 +1,6 @@
 import asyncio
 import urllib.parse
+import urllib.request
 import edge_tts
 import streamlit as st
 from google import genai
@@ -9,6 +10,23 @@ st.set_page_config(page_title="Hydar", page_icon="✨", layout="centered")
 st.title("✨ Hydar")
 
 gemini_client = genai.Client(api_key=st.secrets["GEMINI_API_KEY"])
+
+
+def fetch_pollinations_image(prompt_text: str, width: int = 1024, height: int = 1024):
+    short_prompt = prompt_text.strip()[:450]
+    encoded = urllib.parse.quote(short_prompt, safe="")
+    host = "image.pollinations.ai"
+    url = (
+        f"https://{host}/prompt/{encoded}"
+        f"?width={width}&height={height}&nologo=true&model=flux"
+    )
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+    try:
+        with urllib.request.urlopen(req, timeout=60) as resp:
+            return resp.read(), url, None
+    except Exception as err:
+        return None, url, str(err)
+
 
 with st.sidebar:
     st.header("Hydar Controls")
@@ -62,26 +80,33 @@ with tab1:
                             contents=[
                                 media_part,
                                 (
-                                    "Describe the person, pose, clothing, lighting, and "
-                                    "background in this photo in rich detail, then apply "
-                                    f"this edit: {media_command}. Return only one single "
-                                    "image-generation prompt."
+                                    "Write one concise image-generation prompt (under 55 words) "
+                                    "describing the person, outfit, lighting, and background in "
+                                    f"this photo with this edit applied: {media_command}. "
+                                    "Return only the prompt."
                                 ),
                             ],
                         )
                         final_prompt = prompt_reply.text.strip()
-                        encoded = urllib.parse.quote(final_prompt)
-                        edited_url = (
-                            f"https://pollinations.ai{encoded}"
-                            "?width=1024&height=1024&nologo=true&enhance=true"
+                        edited_bytes, edited_url, fetch_err = fetch_pollinations_image(
+                            final_prompt, width=1024, height=1024
                         )
                         col1, col2 = st.columns(2)
                         with col1:
                             st.image(file_bytes, caption="Original")
                         with col2:
-                            st.image(edited_url, caption="Recreated by Hydar (Free)")
+                            if edited_bytes:
+                                st.image(edited_bytes, caption="Recreated by Hydar (Free)")
+                                st.download_button(
+                                    "Download image",
+                                    data=edited_bytes,
+                                    file_name="hydar-edited.png",
+                                    mime="image/png",
+                                )
+                            else:
+                                st.warning(f"Image server returned an error: {fetch_err}")
                         st.caption(f"Prompt used: {final_prompt}")
-                        st.link_button("Open full-size image to save", edited_url)
+                        st.link_button("Open full-size image link", edited_url)
                     else:
                         if is_image:
                             st.image(file_bytes, width=300)
@@ -131,15 +156,23 @@ with tab2:
     st.subheader("Image Generator")
     img_prompt = st.text_input("Describe the image you want to create")
     aspect = st.selectbox("Size", ["1024x1024", "1280x720", "720x1280"])
-    width, height = aspect.split("x")
+    width, height = [int(x) for x in aspect.split("x")]
     if st.button("Generate Image") and img_prompt.strip():
-        encoded = urllib.parse.quote(img_prompt.strip())
-        image_url = (
-            f"https://pollinations.ai{encoded}"
-            f"?width={width}&height={height}&nologo=true&enhance=true"
-        )
-        st.image(image_url, caption=img_prompt)
-        st.link_button("Open full-size image to save", image_url)
+        with st.spinner("Generating image..."):
+            img_bytes, img_url, img_err = fetch_pollinations_image(
+                img_prompt, width=width, height=height
+            )
+            if img_bytes:
+                st.image(img_bytes, caption=img_prompt)
+                st.download_button(
+                    "Download image",
+                    data=img_bytes,
+                    file_name="hydar-image.png",
+                    mime="image/png",
+                )
+            else:
+                st.warning(f"Image server returned an error: {img_err}")
+            st.link_button("Open full-size image link", img_url)
 
 with tab3:
     st.subheader("Video Script & Prompt")
@@ -206,15 +239,3 @@ with tab4:
         st.markdown("**Music Track (Lyria)**")
         music_prompt = st.text_area(
             "Describe the mood, instruments, or genre",
-            placeholder="e.g., Upbeat Afrobeats instrumental with warm guitar",
-        )
-        if st.button("Generate Music") and music_prompt.strip():
-            with st.spinner("Composing 30-second track..."):
-                try:
-                    interaction = gemini_client.interactions.create(
-                        model="lyria-3-clip-preview",
-                        input=music_prompt.strip(),
-                    )
-                    st.write(interaction)
-                except Exception as err:
-                    st.error(f"Music generation failed: {err}")
