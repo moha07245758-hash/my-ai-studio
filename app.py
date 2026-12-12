@@ -238,3 +238,54 @@ with tab3:
 
 with tab4:
     render_audio_tab()
+                st.download_button("Download script (.txt)", data=script_reply.text.encode("utf-8"), file_name="hydar-video-script.txt", mime="text/plain")
+            except Exception as err:
+                st.error(f"Request failed: {err}")
+
+def render_audio_tab():
+    st.subheader("Audio & Music")
+    voice_col, music_col = st.columns(2)
+    with voice_col:
+        st.markdown("**Voiceover (Text to Speech)**")
+        voice = st.selectbox("Voice", ["en-US-AriaNeural", "en-US-GuyNeural", "en-KE-AsiliaNeural", "sw-KE-ZuriNeural"])
+        voice_text = st.text_area("Text to turn into voiceover")
+        if st.button("Generate Voiceover") and voice_text.strip():
+            with st.spinner("Generating voiceover..."):
+                try:
+                    audio_bytes = asyncio.run(generate_tts_bytes(voice_text.strip(), voice))
+                    st.audio(audio_bytes, format="audio/mp3")
+                    st.download_button("Download MP3", data=audio_bytes, file_name="hydar-voice.mp3", mime="audio/mp3")
+                except Exception as err:
+                    st.error(f"Request failed: {err}")
+    with music_col:
+        st.markdown("**Music Track (Lyria)**")
+        music_prompt = st.text_area("Describe the mood, instruments, or genre", placeholder="e.g., Upbeat Afrobeats instrumental with warm guitar")
+        if st.button("Generate Music") and music_prompt.strip():
+            with st.spinner("Composing 30-second track..."):
+                try:
+                    interaction = gemini_client.interactions.create(model="lyria-3-clip-preview", input=music_prompt.strip())
+                    st.write(interaction)
+                except Exception as err:
+                    st.error(f"Music generation failed: {err}")
+
+with st.sidebar:
+    st.header("Hydar Controls")
+    mode = st.selectbox("Assistant Mode", list(MODE_PROMPTS.keys()))
+    if st.button("Clear chat history", use_container_width=True):
+        st.session_state.messages = []
+        st.rerun()
+    st.caption("Tip: Keep uploaded videos under 20 MB for fast analysis.")
+
+tab1, tab2, tab3, tab4 = st.tabs(["💬 Chat & Tutor", "🎨 Image Generator", "🎬 Video Script & Prompt", "🎧 Audio & Music"])
+
+with tab1:
+    render_chat_tab(MODE_PROMPTS[mode])
+
+with tab2:
+    render_image_tab()
+
+with tab3:
+    render_video_tab()
+
+with tab4:
+    render_audio_tab()
