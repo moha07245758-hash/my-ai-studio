@@ -1,10 +1,12 @@
 import asyncio
+import io
 import urllib.parse
 import urllib.request
 import edge_tts
 import streamlit as st
 from google import genai
 from google.genai import types
+from huggingface_hub import InferenceClient
 
 st.set_page_config(page_title="Hydar", page_icon="✨", layout="centered")
 st.title("✨ Hydar")
@@ -75,38 +77,30 @@ with tab1:
             with st.spinner("Hydar is working on your upload..."):
                 try:
                     if action == "Edit uploaded photo" and is_image:
-                        prompt_reply = gemini_client.models.generate_content(
-                            model="gemini-3.5-flash-lite",
-                            contents=[
-                                media_part,
-                                (
-                                    "Write one concise image-generation prompt (under 55 words) "
-                                    "describing the person, outfit, lighting, and background in "
-                                    f"this photo with this edit applied: {media_command}. "
-                                    "Return only the prompt."
-                                ),
-                            ],
+                        hf_client = InferenceClient(
+                            provider="auto",
+                            api_key=st.secrets["HF_TOKEN"],
                         )
-                        final_prompt = prompt_reply.text.strip()
-                        edited_bytes, edited_url, fetch_err = fetch_pollinations_image(
-                            final_prompt, width=1024, height=1024
+                        edited_pil = hf_client.image_to_image(
+                            file_bytes,
+                            prompt=media_command.strip(),
+                            model="Qwen/Qwen-Image-Edit",
                         )
+                        buf = io.BytesIO()
+                        edited_pil.save(buf, format="PNG")
+                        edited_bytes = buf.getvalue()
+
                         col1, col2 = st.columns(2)
                         with col1:
                             st.image(file_bytes, caption="Original")
                         with col2:
-                            if edited_bytes:
-                                st.image(edited_bytes, caption="Recreated by Hydar (Free)")
-                                st.download_button(
-                                    "Download image",
-                                    data=edited_bytes,
-                                    file_name="hydar-edited.png",
-                                    mime="image/png",
-                                )
-                            else:
-                                st.warning(f"Image server returned an error: {fetch_err}")
-                        st.caption(f"Prompt used: {final_prompt}")
-                        st.link_button("Open full-size image link", edited_url)
+                            st.image(edited_bytes, caption="Edited by Hydar")
+                            st.download_button(
+                                "Download edited image",
+                                data=edited_bytes,
+                                file_name="hydar-edited.png",
+                                mime="image/png",
+                            )
                     else:
                         if is_image:
                             st.image(file_bytes, width=300)
