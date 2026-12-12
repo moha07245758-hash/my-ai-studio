@@ -1,12 +1,13 @@
 import asyncio
-import io
+import json
 import urllib.parse
 import urllib.request
+import uuid
 import edge_tts
+import requests
 import streamlit as st
 from google import genai
 from google.genai import types
-from huggingface_hub import InferenceClient
 
 st.set_page_config(page_title="Hydar", page_icon="✨", layout="centered")
 st.title("✨ Hydar")
@@ -14,12 +15,83 @@ st.title("✨ Hydar")
 gemini_client = genai.Client(api_key=st.secrets["GEMINI_API_KEY"])
 
 
+def edit_with_qwen_space(image_bytes: bytes, filename: str, mime_type: str, prompt_text: str):
+    base = "https://qwen-qwen-image-edit.hf.space"
+    headers = {}
+    if "HF_TOKEN" in st.secrets and st.secrets["HF_TOKEN"]:
+        headers["Authorization"] = f"Bearer {st.secrets['HF_TOKEN']}"
+
+    cfg = requests.get(f"{base}/config", headers=headers, timeout=30).json()
+    info = requests.get(f"{base}/gradio_api/info", headers=headers, timeout=30).json()
+    endpoints = info.get("named_endpoints", {})
+
+    api_name = next(iter(endpoints.keys()), "/infer")
+    fn_index = 0
+    for dep in cfg.get("dependencies", []):
+        if f"/{dep.get('api_name')}" == api_name or dep.get("api_name") == api_name.lstrip("/"):
+            fn_index = dep["id"]
+            break
+
+    upload_resp = requests.post(
+        f"{base}/gradio_api/upload",
+        headers=headers,
+        files={"files": (filename, image_bytes, mime_type)},
+        timeout=60,
+    )
+    upload_resp.raise_for_status()
+    server_path = upload_resp.json()[0]
+    file_obj = {"path": server_path, "meta": {"_type": "gradio.FileData"}}
+
+    params = endpoints.get(api_name, {}).get("parameters", [])
+    payload_data = []
+    for p in params:
+        label = f"{p.get('label', '')} {p.get('parameter_name', '')}".lower()
+        ptype = str(p.get("type", "")).lower()
+        if "image" in ptype or "file" in ptype or "image" in label:
+            payload_data.append(file_obj)
+        elif "prompt" in label and "neg" not in label:
+            payload_data.append(prompt_text)
+        elif "parameter_has_default" in p and p["parameter_has_default"]:
+            payload_data.append(p.get("parameter_default"))
+        else:
+            payload_data.append(None)
+
+    session_hash = str(uuid.uuid4())
+    join_resp = requests.post(
+        f"{base}/gradio_api/queue/join",
+        headers=headers,
+        json={"data": payload_data, "fn_index": fn_index, "session_hash": session_hash},
+        timeout=30,
+    )
+    join_resp.raise_for_status()
+
+    with requests.get(
+        f"{base}/gradio_api/queue/data",
+        headers=headers,
+        params={"session_hash": session_hash},
+        stream=True,
+        timeout=180,
+    ) as stream:
+        for raw_line in stream.iter_lines(decode_unicode=True):
+            if not raw_line or not raw_line.startswith("data:"):
+                continue
+            event = json.loads(raw_line[5:].strip())
+            if event.get("msg") == "process_completed":
+                if not event.get("success", False):
+                    raise RuntimeError(str(event.get("output", "Space edit failed")))
+                out_data = event.get("output", {}).get("data", [])
+                for item in out_data:
+                    if isinstance(item, dict) and (item.get("url") or item.get("path")):
+                        img_url = item.get("url") or f"{base}/gradio_api/file={item['path']}"
+                        return requests.get(img_url, headers=headers, timeout=60).content
+    raise RuntimeError("No edited image was returned by the Space.")
+
+
 def fetch_pollinations_image(prompt_text: str, width: int = 1024, height: int = 1024):
     short_prompt = prompt_text.strip()[:450]
     encoded = urllib.parse.quote(short_prompt, safe="")
-    host = "image.pollinations.ai"
     url = (
-        f"https://{host}/prompt/{encoded}"
+        f"https://pollinations.ai{encoded}"
         f"?width={width}&height={height}&nologo=true&model=flux"
     )
     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
@@ -74,22 +146,15 @@ with tab1:
                 data=file_bytes,
                 mime_type=uploaded_file.type,
             )
-            with st.spinner("Hydar is working on your upload..."):
+            with st.spinner("Hydar is working on your upload (free GPU queue takes 20-60s)..."):
                 try:
                     if action == "Edit uploaded photo" and is_image:
-                        hf_client = InferenceClient(
-                            provider="auto",
-                            api_key=st.secrets["HF_TOKEN"],
-                        )
-                        edited_pil = hf_client.image_to_image(
+                        edited_bytes = edit_with_qwen_space(
                             file_bytes,
-                            prompt=media_command.strip(),
-                            model="Qwen/Qwen-Image-Edit",
+                            uploaded_file.name,
+                            uploaded_file.type,
+                            media_command.strip(),
                         )
-                        buf = io.BytesIO()
-                        edited_pil.save(buf, format="PNG")
-                        edited_bytes = buf.getvalue()
-
                         col1, col2 = st.columns(2)
                         with col1:
                             st.image(file_bytes, caption="Original")
@@ -179,69 +244,3 @@ with tab3:
                     contents=(
                         "Write a concise scene-by-scene video script, camera prompts, "
                         f"and editing notes for: {video_idea}"
-                    ),
-                )
-                st.write(script_reply.text)
-                st.download_button(
-                    "Download script (.txt)",
-                    data=script_reply.text.encode("utf-8"),
-                    file_name="hydar-video-script.txt",
-                    mime="text/plain",
-                )
-            except Exception as err:
-                st.error(f"Request failed: {err}")
-
-with tab4:
-    st.subheader("Audio & Music")
-    voice_col, music_col = st.columns(2)
-
-    with voice_col:
-        st.markdown("**Voiceover (Text to Speech)**")
-        voice = st.selectbox(
-            "Voice",
-            [
-                "en-US-AriaNeural",
-                "en-US-GuyNeural",
-                "en-KE-AsiliaNeural",
-                "sw-KE-ZuriNeural",
-            ],
-        )
-        voice_text = st.text_area("Text to turn into voiceover")
-        if st.button("Generate Voiceover") and voice_text.strip():
-            with st.spinner("Generating voiceover..."):
-                try:
-                    async def _make_audio(text: str, chosen_voice: str) -> bytes:
-                        chunks = []
-                        communicate = edge_tts.Communicate(text, chosen_voice)
-                        async for chunk in communicate.stream():
-                            if chunk["type"] == "audio":
-                                chunks.append(chunk["data"])
-                        return b"".join(chunks)
-
-                    audio_bytes = asyncio.run(_make_audio(voice_text.strip(), voice))
-                    st.audio(audio_bytes, format="audio/mp3")
-                    st.download_button(
-                        "Download MP3",
-                        data=audio_bytes,
-                        file_name="hydar-voice.mp3",
-                        mime="audio/mp3",
-                    )
-                except Exception as err:
-                    st.error(f"Request failed: {err}")
-
-    with music_col:
-        st.markdown("**Music Track (Lyria)**")
-        music_prompt = st.text_area(
-            "Describe the mood, instruments, or genre",
-            placeholder="e.g., Upbeat Afrobeats instrumental with warm guitar",
-        )
-        if st.button("Generate Music") and music_prompt.strip():
-            with st.spinner("Composing 30-second track..."):
-                try:
-                    interaction = gemini_client.interactions.create(
-                        model="lyria-3-clip-preview",
-                        input=music_prompt.strip(),
-                    )
-                    st.write(interaction)
-                except Exception as err:
-                    st.error(f"Music generation failed: {err}")
