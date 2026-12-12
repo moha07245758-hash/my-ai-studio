@@ -239,3 +239,15 @@ with tab4:
         st.markdown("**Music Track (Lyria)**")
         music_prompt = st.text_area(
             "Describe the mood, instruments, or genre",
+            placeholder="e.g., Upbeat Afrobeats instrumental with warm guitar",
+        )
+        if st.button("Generate Music") and music_prompt.strip():
+            with st.spinner("Composing 30-second track..."):
+                try:
+                    interaction = gemini_client.interactions.create(
+                        model="lyria-3-clip-preview",
+                        input=music_prompt.strip(),
+                    )
+                    st.write(interaction)
+                except Exception as err:
+                    st.error(f"Music generation failed: {err}")
