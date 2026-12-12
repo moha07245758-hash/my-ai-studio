@@ -14,15 +14,20 @@ st.title("✨ Hydar")
 
 gemini_client = genai.Client(api_key=st.secrets["GEMINI_API_KEY"])
 
-
 def edit_with_qwen_space(image_bytes: bytes, filename: str, mime_type: str, prompt_text: str):
-    base = "https://hf.space"
+    subdomain = "qwen-qwen-image-edit-2509"
+    base = f"https://{subdomain}.hf.space"
     headers = {}
     if "HF_TOKEN" in st.secrets and st.secrets["HF_TOKEN"]:
         headers["Authorization"] = f"Bearer {st.secrets['HF_TOKEN']}"
 
-    cfg = requests.get(f"{base}/config", headers=headers, timeout=30).json()
-    info = requests.get(f"{base}/gradio_api/info", headers=headers, timeout=30).json()
+    cfg_resp = requests.get(f"{base}/config", headers=headers, timeout=30)
+    cfg_resp.raise_for_status()
+    cfg = cfg_resp.json()
+
+    info_resp = requests.get(f"{base}/gradio_api/info", headers=headers, timeout=30)
+    info_resp.raise_for_status()
+    info = info_resp.json()
     endpoints = info.get("named_endpoints", {})
 
     api_name = next(iter(endpoints.keys()), "/infer")
@@ -70,18 +75,17 @@ def edit_with_qwen_space(image_bytes: bytes, filename: str, mime_type: str, prom
                         return requests.get(img_url, headers=headers, timeout=60).content
     raise RuntimeError("No edited image was returned by the Space.")
 
-
 def fetch_pollinations_image(prompt_text: str, width: int = 1024, height: int = 1024):
     short_prompt = prompt_text.strip()[:450]
     encoded = urllib.parse.quote(short_prompt, safe="")
-    url = f"https://image.pollinations.ai/prompt/{encoded}?width={width}&height={height}&nologo=true&model=flux"
+    host = "image.pollinations.ai"
+    url = f"https://{host}/prompt/{encoded}?width={width}&height={height}&nologo=true&model=flux"
     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
     try:
         with urllib.request.urlopen(req, timeout=60) as resp:
             return resp.read(), url, None
     except Exception as err:
         return None, url, str(err)
-
 
 async def generate_tts_bytes(text: str, chosen_voice: str) -> bytes:
     chunks = []
@@ -90,7 +94,6 @@ async def generate_tts_bytes(text: str, chosen_voice: str) -> bytes:
         if chunk["type"] == "audio":
             chunks.append(chunk["data"])
     return b"".join(chunks)
-
 
 def run_voiceover_section():
     st.markdown("**Voiceover (Text to Speech)**")
@@ -105,7 +108,6 @@ def run_voiceover_section():
             except Exception as err:
                 st.error(f"Request failed: {err}")
 
-
 def run_music_section():
     st.markdown("**Music Track (Lyria)**")
     music_prompt = st.text_area("Describe the mood, instruments, or genre", placeholder="e.g., Upbeat Afrobeats instrumental with warm guitar")
@@ -116,7 +118,6 @@ def run_music_section():
                 st.write(interaction)
             except Exception as err:
                 st.error(f"Music generation failed: {err}")
-
 
 with st.sidebar:
     st.header("Hydar Controls")
@@ -160,7 +161,11 @@ with tab1:
                         reply = gemini_client.models.generate_content(model="gemini-3.5-flash-lite", contents=[media_part, media_command])
                         st.write(reply.text)
                 except Exception as err:
-                    st.error(f"Request failed: {err}")
+                    err_text = str(err)
+                    st.error(f"Request failed: {err_text}")
+                    if "ZeroGPU" in err_text or "quota" in err_text.lower():
+                        st.link_button("Open Qwen Image Edit in browser", "https://huggingface.co")
+                        st.link_button("Open Google AI Studio", "https://google.com")
 
     if "messages" not in st.session_state:
         st.session_state.messages = []
@@ -192,13 +197,3 @@ with tab2:
     width, height = [int(x) for x in aspect.split("x")]
     if st.button("Generate Image") and img_prompt.strip():
         with st.spinner("Generating image..."):
-            img_bytes, img_url, img_err = fetch_pollinations_image(img_prompt, width=width, height=height)
-            if img_bytes:
-                st.image(img_bytes, caption=img_prompt)
-                st.download_button("Download image", data=img_bytes, file_name="hydar-image.png", mime="image/png")
-            else:
-                st.warning(f"Image server returned an error: {img_err}")
-            st.link_button("Open full-size image link", img_url)
-
-with tab3:
-    st.subheader("Video Script & Prompt")
