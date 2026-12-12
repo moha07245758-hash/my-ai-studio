@@ -216,27 +216,7 @@ def render_audio_tab():
                 except Exception as err:
                     st.error(f"Music generation failed: {err}")
 
-with st.sidebar:
-    st.header("Hydar Controls")
-    mode = st.selectbox("Assistant Mode", list(MODE_PROMPTS.keys()))
-    if st.button("Clear chat history", use_container_width=True):
-        st.session_state.messages = []
-        st.rerun()
-    st.caption("Tip: Keep uploaded videos under 20 MB for fast analysis.")
 
-tab1, tab2, tab3, tab4 = st.tabs(["💬 Chat & Tutor", "🎨 Image Generator", "🎬 Video Script & Prompt", "🎧 Audio & Music"])
-
-with tab1:
-    render_chat_tab(MODE_PROMPTS[mode])
-
-with tab2:
-    render_image_tab()
-
-with tab3:
-    render_video_tab()
-
-with tab4:
-    render_audio_tab()
                 
                
 
