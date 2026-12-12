@@ -22,7 +22,8 @@ tab1, tab2, tab3, tab4 = st.tabs([
 ])
 
 with tab1:
-    st.subheader("Chat with hydar")uploaded_file = st.file_uploader(
+    st.subheader("Chat with hydar")
+    uploaded_file = st.file_uploader(
         "Upload a photo or short video (optional)",
         type=["png", "jpg", "jpeg", "webp", "mp4", "mov", "webm"],
     )
