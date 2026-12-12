@@ -237,8 +237,7 @@ with tab3:
 
 with tab4:
     render_audio_tab()
-                st.download_button("Download script (.txt)", data=script_reply.text.encode("utf-8"), file_name="hydar-video-script.txt", mime="text/plain")
-            except Exception as err:
+                
                 st.error(f"Request failed: {err}")
 
 def render_audio_tab():
