@@ -9,8 +9,8 @@ import streamlit as st
 from google import genai
 from google.genai import types
 
-st.set_page_config(page_title="Hydar", page_icon="✨", layout="centered")
-st.title("✨ Hydar")
+st.set_page_config(page_title="Hydar", page_icon="WhatsApp Image 2026-12-14 at 14.04.02.jpeg", layout="centered")
+st.image("WhatsApp Image 2026-12-14 at 14.04.02.jpeg", width=180)
 
 gemini_client = genai.Client(api_key=st.secrets["GEMINI_API_KEY"])
 
