@@ -10,7 +10,11 @@ from google import genai
 from google.genai import types
 
 st.set_page_config(page_title="Hydar", page_icon="WhatsApp Image 2026-12-14 at 14.04.02.jpeg", layout="centered")
-st.image("WhatsApp Image 2026-12-14 at 14.04.02.jpeg", width=180)
+col1, col2 = st.columns([1, 5])
+with col1:
+    st.image("WhatsApp Image 2026-12-14 at 14.04.02.jpeg", width=90)
+with col2:
+    st.title("Hydar")
 
 gemini_client = genai.Client(api_key=st.secrets["GEMINI_API_KEY"])
 
