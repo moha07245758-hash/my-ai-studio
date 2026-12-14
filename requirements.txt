@@ -6,3 +6,7 @@ edge-tts
 requests
 numpy
 scipy
+fastapi
+uvicorn
+python-multipart
+twilio
