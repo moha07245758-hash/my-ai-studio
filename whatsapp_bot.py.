@@ -16,6 +16,8 @@ async def whatsapp_reply(Body: str = Form("")):
     )
     twiml = MessagingResponse()
     twiml.message(reply.text[:1500])
-    if __name__ == "__main__":
+return PlainTextResponse(str(twiml), media_type="application/xml")
+
+if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=int(os.environ.get("PORT", 8000)))return PlainTextResponse(str(twiml), media_type="application/xml")
+    uvicorn.run(app, host="0.0.0.0", port=int(os.environ.get("PORT", 8000)))
